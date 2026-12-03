@@ -188,41 +188,70 @@ pouvait se connecter mais pas écrire dans ce package. Correction : dans les « 
 de `maintai`, « Manage Actions access » → ajout du dépôt `session9` avec le rôle **Write**, puis
 « Re-run failed jobs » (tentative 2 : verte, sans refaire de tag).
 
-Sur le PC de déploiement (prénom du membre : …), sortie de `docker compose ps` :
+Sur le PC de déploiement (prénom du membre : Haitam), sortie de `docker compose ps` :
 
 ```
-(collez ici)
+NAME                 IMAGE                                 COMMAND                  SERVICE   CREATED          STATUS         PORTS
+maintai-prod-api-1   ghcr.io/salah-haitam/maintai:v0.5.0   "uvicorn maintai.api…"   api       10 seconds ago   Up 7 seconds   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+maintai-prod-ui-1    ghcr.io/salah-haitam/maintai:v0.5.0   "python -m streamlit…"   ui        9 seconds ago    Up 7 seconds   0.0.0.0:8501->8501/tcp, [::]:8501->8501/tcp
 ```
 
+Le dossier de déploiement (`%USERPROFILE%\maintai-prod`) ne contient que `compose.yaml`, `.env`,
+et `models/` + `data/` de l'artefact `maintai-modele` du run du tag `v0.5.0` : pas de code, pas de
+Python ; l'image est téléchargée depuis ghcr.io par `docker compose up -d`.
 
-| Essai, depuis un**autre** PC     | Adresse utilisée         | Réponse |
-| -------------------------------- | ------------------------- | -------- |
-| `GET /health`                    | `http://<IP>:8000/health` |          |
-| l'interface Streamlit            | `http://<IP>:8501`        |          |
-| `simulate --url ... --hotter 15` |                           |          |
+| Essai | Adresse utilisée | Réponse |
+|---|---|---|
+| `GET /health` | `http://192.168.17.204:8000/health` | `{"status":"ok","model_loaded":true}` |
+| l'interface Streamlit | `http://192.168.17.204:8501` | page servie (HTTP 200) |
+| `simulate --url ... --hotter 15` | `http://192.168.17.204:8000` | « 50 relevés envoyés à http://192.168.17.204:8000 : 16 alertes » |
+
+Les essais passent par l'IPv4 de la carte Wi-Fi (`192.168.17.204`), et non par `localhost` ni par
+l'adresse de WSL : c'est l'adresse qu'un autre PC du même réseau utilise.
 
 Sortie de `docker compose exec api python -m maintai.drift` sur le PC de déploiement :
 
 ```
-(collez ici)
+50 relevés reçus, comparés à 5000 relevés d'entraînement
+  temperature_c    écart  1.48   DÉRIVE
+  vibration_mm_s   écart  0.06   ok
+  load_pct         écart  0.02   ok
+  runtime_hours    écart  0.12   ok
+Dérive sur : temperature_c. Vérifiez les capteurs, puis réentraînez si besoin.
 ```
+
+Code de sortie : 1.
 
 Pourquoi l'écart de `temperature_c` est-il plus grand ici qu'au sprint 2, pour des relevés aussi chauds ?
 
-…
+L'écart compare la moyenne de **tous** les relevés du journal `logs/predictions.jsonl` à celle de
+l'entraînement. Au sprint 2, le journal contenait 50 relevés normaux puis 50 relevés à +15 °C : la
+moyenne n'était décalée que d'environ 7,5 °C, soit 0,76 écart-type. Sur le PC de déploiement, le
+journal est neuf et ne contient que les 50 relevés chauds : la moyenne est décalée de 15 °C, soit
+1,48 écart-type (σ ≈ 10 °C). La dérive mesurée dépend donc de la fenêtre de relevés observée :
+les anciens relevés normaux « diluent » la dérive.
 
-Mise à jour puis retour arrière :
+Mise à jour puis retour arrière (durée : de la modification du `.env` à la première réponse de l'API) :
 
+| Étape | Valeur de `MAINTAI_IMAGE` | Version affichée dans `/docs` | Durée |
+|---|---|---|---|
+| version 1 | `ghcr.io/salah-haitam/maintai:v0.5.0` | MaintAI API 0.5.0 | premier déploiement |
+| version 2 | `ghcr.io/salah-haitam/maintai:v0.5.1` | MaintAI API 0.5.1 | 56,2 s (téléchargement de la nouvelle image compris) |
+| retour arrière | `ghcr.io/salah-haitam/maintai:v0.5.0` | MaintAI API 0.5.0 | 3,5 s (image déjà présente sur le PC) |
 
-| Étape          | Valeur de`MAINTAI_IMAGE` | Version affichée dans`/docs` | Durée |
-| --------------- | ------------------------ | ----------------------------- | ------ |
-| version 1       |                          |                               |        |
-| version 2       |                          |                               |        |
-| retour arrière |                          |                               |        |
+La version 0.5.1 a suivi le circuit complet : `__version__ = "0.5.1"`, pull request n°2 verte,
+fusion, tag `v0.5.1`, image publiée par la CI (`ghcr.io/salah-haitam/maintai:v0.5.1`). Le retour
+arrière est presque instantané car l'ancienne image est déjà dans le cache Docker : il suffit de
+changer une ligne du `.env` et de relancer `docker compose up -d`.
 
 Que faut-il sur le PC de déploiement ? Qu'est-ce qui n'y est **pas** ?
 
-…
+Il faut : Docker Desktop, et un dossier avec `compose.yaml`, un `.env` écrit à la main
+(`MAINTAI_IMAGE`, la clé API, les origines CORS) et le modèle avec ses données de référence
+(`models/` et `data/sensors.csv`, l'artefact `maintai-modele` produit par le même run que l'image).
+Il n'y a **pas** : Python, le code source, le dépôt Git, les dépendances (`requirements.txt`),
+les tests, MLflow ni DVC. Tout le code et ses bibliothèques sont dans l'image ; la clé n'est jamais
+dans Git ni dans l'image, seulement dans le `.env` local.
 
 ## 5. Comparaison : MLflow + Docker + GitHub Actions, Kubeflow, Azure ML
 
