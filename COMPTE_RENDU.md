@@ -328,8 +328,8 @@ le tag précédent dans `.env` et on relance `docker compose up -d` (3,5 s mesur
 
 ## 8. Le rendu Git
 
-- Lien de la pull request : https://github.com/Salah-Haitam/session9/pulls (pull request `tp7` → `main` du rendu, à ouvrir)
-- La CI est verte sur la pull request : oui (runs des pull requests n°1 et n°2 verts, 50 passed)
+- Lien de la pull request : https://github.com/Salah-Haitam/session9/pull/3
+- La CI est verte sur la pull request : oui (jobs `test` et `image` verts, 50 passed)
 - Le tag `tp7` existe sur GitHub : non (à poser après la fusion de la pull request du rendu)
 - `git status` avant le commit : `.env`, `models/`, `logs/` ou `data/*.csv` apparaissaient-ils ? non
   (ils sont dans `.gitignore` : `git status --ignored` les montre seulement comme ignorés)
