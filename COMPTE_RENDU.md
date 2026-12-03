@@ -145,7 +145,15 @@ Réponse de `GET /stats` après vos essais :
 
 Le run de la pull request après le sprint 2 : lien, durée, résultat.
 
-…
+- lien : https://github.com/Salah-Haitam/session9/actions/runs/47090054661
+- durée : 2 min 37 s (job `test` : 1 min 39 s, job `image` : 53 s)
+- résultat : **vert**. `ruff check` : « All checks passed! » ; `python -m pytest` : `50 passed, 4 warnings in 14.29s` ;
+  l'artefact `maintai-modele` est produit ; le job `image` construit l'image, et l'étape « Publier l'image »
+  est **skipped**, comme prévu, car ce run n'est pas déclenché par un tag `v*`.
+
+En local sur notre PC, la même suite donne `5 failed, 44 passed, 1 error` : les 6 tests de
+`test_monitoring.py` passent, et les échecs restants (`test_tracking.py` et une erreur sur `test_health`)
+viennent tous du blocage par Windows de `_immutabledict_cy` (SQLAlchemy, utilisé par MLflow), pas du code.
 
 ## 4. Sprint 3 : publier et déployer
 
