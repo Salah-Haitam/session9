@@ -1,6 +1,6 @@
 # Compte rendu · TP7 : intégration continue, surveillance et déploiement
 
-**Groupe :** HAITAM salah-eddine · Heure : ·  **Date :** 03/12/2026
+**Groupe :** HAITAM salah-eddine ·  **Date :** 03/12/2026
 
 ## 1. Mise en place (dans `TP/TP7`)
 
@@ -143,10 +143,11 @@ Essais : 100 prédictions (deux `simulate`), un `/health`, deux `/stats`, une pr
 et `releve.json` avec `temperature_c: 500` (422). `errors` reste à 0 : 401 et 422 sont des erreurs
 du client, seules les réponses 5xx comptent comme une panne de notre côté.
 
-| Relevés envoyés | Commande | Sortie de `python -m maintai.drift` (variable, écart) | Code de sortie |
-|---|---|---|---|
-| normaux | `simulate --key ...` (50 relevés, 10 alertes) | 50 relevés : `temperature_c` 0.02, `vibration_mm_s` 0.06, `load_pct` 0.02, `runtime_hours` 0.12 : tous « ok », « Pas de dérive. » | 0 |
-| puis plus chauds | `simulate --key ... --hotter 15 --seed 2` (50 relevés, 19 alertes) | 100 relevés : `temperature_c` **0.76 DÉRIVE**, `vibration_mm_s` 0.03, `load_pct` 0.04, `runtime_hours` 0.13 : « Dérive sur : temperature_c » | 1 |
+
+| Relevés envoyés | Commande                                                            | Sortie de`python -m maintai.drift` (variable, écart)                                                                                            | Code de sortie |
+| ----------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| normaux           | `simulate --key ...` (50 relevés, 10 alertes)                      | 50 relevés :`temperature_c` 0.02, `vibration_mm_s` 0.06, `load_pct` 0.02, `runtime_hours` 0.12 : tous « ok », « Pas de dérive. »           | 0              |
+| puis plus chauds  | `simulate --key ... --hotter 15 --seed 2` (50 relevés, 19 alertes) | 100 relevés :`temperature_c` **0.76 DÉRIVE**, `vibration_mm_s` 0.03, `load_pct` 0.04, `runtime_hours` 0.13 : « Dérive sur : temperature_c » | 1              |
 
 L'écart de `temperature_c` n'est que de 0,76 et non 1,5 (15 °C pour σ ≈ 10 °C) : le journal
 `logs/predictions.jsonl` contient les 50 relevés normaux **et** les 50 chauds, donc la moyenne reçue
@@ -200,11 +201,12 @@ Le dossier de déploiement (`%USERPROFILE%\maintai-prod`) ne contient que `compo
 et `models/` + `data/` de l'artefact `maintai-modele` du run du tag `v0.5.0` : pas de code, pas de
 Python ; l'image est téléchargée depuis ghcr.io par `docker compose up -d`.
 
-| Essai | Adresse utilisée | Réponse |
-|---|---|---|
-| `GET /health` | `http://192.168.17.204:8000/health` | `{"status":"ok","model_loaded":true}` |
-| l'interface Streamlit | `http://192.168.17.204:8501` | page servie (HTTP 200) |
-| `simulate --url ... --hotter 15` | `http://192.168.17.204:8000` | « 50 relevés envoyés à http://192.168.17.204:8000 : 16 alertes » |
+
+| Essai                            | Adresse utilisée                   | Réponse                                                              |
+| -------------------------------- | ----------------------------------- | --------------------------------------------------------------------- |
+| `GET /health`                    | `http://192.168.17.204:8000/health` | `{"status":"ok","model_loaded":true}`                                 |
+| l'interface Streamlit            | `http://192.168.17.204:8501`        | page servie (HTTP 200)                                                |
+| `simulate --url ... --hotter 15` | `http://192.168.17.204:8000`        | « 50 relevés envoyés à http://192.168.17.204:8000 : 16 alertes » |
 
 Les essais passent par l'IPv4 de la carte Wi-Fi (`192.168.17.204`), et non par `localhost` ni par
 l'adresse de WSL : c'est l'adresse qu'un autre PC du même réseau utilise.
@@ -233,11 +235,12 @@ les anciens relevés normaux « diluent » la dérive.
 
 Mise à jour puis retour arrière (durée : de la modification du `.env` à la première réponse de l'API) :
 
-| Étape | Valeur de `MAINTAI_IMAGE` | Version affichée dans `/docs` | Durée |
-|---|---|---|---|
-| version 1 | `ghcr.io/salah-haitam/maintai:v0.5.0` | MaintAI API 0.5.0 | premier déploiement |
-| version 2 | `ghcr.io/salah-haitam/maintai:v0.5.1` | MaintAI API 0.5.1 | 56,2 s (téléchargement de la nouvelle image compris) |
-| retour arrière | `ghcr.io/salah-haitam/maintai:v0.5.0` | MaintAI API 0.5.0 | 3,5 s (image déjà présente sur le PC) |
+
+| Étape          | Valeur de`MAINTAI_IMAGE`              | Version affichée dans`/docs` | Durée                                                 |
+| --------------- | ------------------------------------- | ----------------------------- | ------------------------------------------------------ |
+| version 1       | `ghcr.io/salah-haitam/maintai:v0.5.0` | MaintAI API 0.5.0             | premier déploiement                                   |
+| version 2       | `ghcr.io/salah-haitam/maintai:v0.5.1` | MaintAI API 0.5.1             | 56,2 s (téléchargement de la nouvelle image compris) |
+| retour arrière | `ghcr.io/salah-haitam/maintai:v0.5.0` | MaintAI API 0.5.0             | 3,5 s (image déjà présente sur le PC)               |
 
 La version 0.5.1 a suivi le circuit complet : `__version__ = "0.5.1"`, pull request n°2 verte,
 fusion, tag `v0.5.1`, image publiée par la CI (`ghcr.io/salah-haitam/maintai:v0.5.1`). Le retour
@@ -257,15 +260,16 @@ dans Git ni dans l'image, seulement dans le `.env` local.
 
 Une page au plus. Complétez le tableau avec la démonstration et vos lectures.
 
-| Critère | Notre chaîne (MLflow, DVC, Docker, Actions) | Kubeflow | Azure ML |
-|---|---|---|---|
-| Où ça tourne | nos PC (entraînement, MLflow, DVC), les machines Linux prêtées par GitHub (CI), un PC avec Docker (service) | sur un cluster Kubernetes (chez nous ou chez un fournisseur cloud) | dans le cloud Microsoft Azure (espace de travail, clusters de calcul gérés) |
-| Ce qu'il faut installer ou payer | Python, Docker Desktop, un compte GitHub ; gratuit (minutes Actions et ghcr.io gratuits pour un dépôt public) | un cluster Kubernetes à installer et administrer, puis Kubeflow ; logiciel gratuit, mais les machines et le temps d'administration coûtent | rien à installer à part le SDK/CLI ; abonnement Azure, payé à la minute de calcul et au stockage |
-| Suivi des expériences | MLflow (`mlflow ui`, `mlflow.db`) : paramètres, métriques, modèle, `data_md5` ; DVC pour la version des données | Kubeflow Pipelines garde les runs et leurs artefacts ; souvent couplé à MLflow ; Katib pour la recherche d'hyperparamètres | intégré : jobs, métriques, modèles enregistrés (compatible MLflow), datasets versionnés |
-| Pipeline d'entraînement planifié | pas de planification : on lance `python -m maintai.train` à la main ; la CI réentraîne à chaque push (pour tester), pas sur un calendrier | pipelines Python (`@dsl.component`, `@dsl.pipeline`), runs récurrents planifiés, chaque étape dans un conteneur | pipelines et jobs (`az ml job create -f job.yml`), planifications intégrées, sur un `compute` géré |
-| Mise en service du modèle | une image Docker publiée par la CI (tag `v*`), `docker compose up -d` sur une machine ; version dans le `.env`, retour arrière en 3,5 s | KServe : modèle servi sur le cluster, montée en charge automatique, déploiements progressifs | endpoints en ligne gérés : un modèle enregistré devient une API, plusieurs versions, répartition du trafic |
-| Surveillance | à la main : `/health`, `docker compose logs`, `/stats`, `python -m maintai.drift` sur le journal | les outils de Kubernetes (Prometheus, Grafana) et de KServe, à configurer | Azure Monitor, journaux, et surveillance de modèle intégrée (dérive des données, alertes) |
-| Quand ça vaut la complexité | un modèle, une petite équipe, une ou quelques machines : notre cas | beaucoup de modèles, réentraînement planifié, gros volumes, GPU, plusieurs équipes, et quelqu'un pour faire tourner le cluster | l'entreprise est déjà sur Azure, personne pour gérer des serveurs, besoin de montée en charge et de surveillance clés en main, budget pour payer le calcul |
+
+| Critère                           | Notre chaîne (MLflow, DVC, Docker, Actions)                                                                                                 | Kubeflow                                                                                                                                     | Azure ML                                                                                                                                                        |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Où ça tourne                     | nos PC (entraînement, MLflow, DVC), les machines Linux prêtées par GitHub (CI), un PC avec Docker (service)                               | sur un cluster Kubernetes (chez nous ou chez un fournisseur cloud)                                                                           | dans le cloud Microsoft Azure (espace de travail, clusters de calcul gérés)                                                                                   |
+| Ce qu'il faut installer ou payer   | Python, Docker Desktop, un compte GitHub ; gratuit (minutes Actions et ghcr.io gratuits pour un dépôt public)                              | un cluster Kubernetes à installer et administrer, puis Kubeflow ; logiciel gratuit, mais les machines et le temps d'administration coûtent | rien à installer à part le SDK/CLI ; abonnement Azure, payé à la minute de calcul et au stockage                                                            |
+| Suivi des expériences             | MLflow (`mlflow ui`, `mlflow.db`) : paramètres, métriques, modèle, `data_md5` ; DVC pour la version des données                          | Kubeflow Pipelines garde les runs et leurs artefacts ; souvent couplé à MLflow ; Katib pour la recherche d'hyperparamètres                | intégré : jobs, métriques, modèles enregistrés (compatible MLflow), datasets versionnés                                                                   |
+| Pipeline d'entraînement planifié | pas de planification : on lance`python -m maintai.train` à la main ; la CI réentraîne à chaque push (pour tester), pas sur un calendrier | pipelines Python (`@dsl.component`, `@dsl.pipeline`), runs récurrents planifiés, chaque étape dans un conteneur                           | pipelines et jobs (`az ml job create -f job.yml`), planifications intégrées, sur un `compute` géré                                                          |
+| Mise en service du modèle         | une image Docker publiée par la CI (tag`v*`), `docker compose up -d` sur une machine ; version dans le `.env`, retour arrière en 3,5 s     | KServe : modèle servi sur le cluster, montée en charge automatique, déploiements progressifs                                              | endpoints en ligne gérés : un modèle enregistré devient une API, plusieurs versions, répartition du trafic                                                 |
+| Surveillance                       | à la main :`/health`, `docker compose logs`, `/stats`, `python -m maintai.drift` sur le journal                                             | les outils de Kubernetes (Prometheus, Grafana) et de KServe, à configurer                                                                   | Azure Monitor, journaux, et surveillance de modèle intégrée (dérive des données, alertes)                                                                  |
+| Quand ça vaut la complexité      | un modèle, une petite équipe, une ou quelques machines : notre cas                                                                         | beaucoup de modèles, réentraînement planifié, gros volumes, GPU, plusieurs équipes, et quelqu'un pour faire tourner le cluster          | l'entreprise est déjà sur Azure, personne pour gérer des serveurs, besoin de montée en charge et de surveillance clés en main, budget pour payer le calcul |
 
 Pour MaintAI aujourd'hui, que recommandez-vous, et à partir de quand changeriez-vous d'avis ?
 
