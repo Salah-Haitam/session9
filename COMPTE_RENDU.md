@@ -1,11 +1,6 @@
 # Compte rendu · TP7 : intégration continue, surveillance et déploiement
 
-**Groupe :** …  ·  **Membres :** …  ·  **Date :** 03/12/2026
-
-> Remplissez chaque partie dans ce fichier, puis rendez-le avec la pull request du TP7.
-> Collez les sorties du terminal entre les lignes ``` (trois accents graves).
-
----
+**Groupe :** HAITAM salah-eddine · Heure : ·  **Date :** 03/12/2026
 
 ## 1. Mise en place (dans `TP/TP7`)
 
@@ -19,12 +14,20 @@ et `data/sensors.csv` sans préfixe.
 Dernière ligne de `python -m pytest` après la mise en place :
 
 ```
-(collez ici)
+ERROR tests/test_api.py::test_health - ImportError: DLL load failed while importing _immutabledict_cy: An Application Control policy has blocked this file.
+=============================================================== 10 failed, 39 passed, 1 warning, 1 error in 7.90s ================================================================
 ```
+
+Sur notre PC, Windows (Smart App Control / politique de contrôle des applications) bloque
+certains fichiers compilés installés dans le `.venv` : ici `_immutabledict_cy`, une extension
+de SQLAlchemy chargée par MLflow. Ce n'est pas une erreur du code : les tests qui en dépendent
+échouent en plus des tests du sprint 2 (d'où 10 failed + 1 error au lieu des 8 failed attendus).
+Sur la machine Linux de GitHub Actions, sans ce blocage, la même suite donne `5 failed, 45 passed`
+après le sprint 1 (voir le run ci-dessous) : c'est l'intérêt de la CI, qui teste sur une machine neuve.
 
 ## 2. Sprint 1 : le fichier ci.yml
 
-Votre fichier `ci.yml` (les deux jobs) :
+Le fichier `ci.yml` (les deux jobs) :
 
 ```yaml
 # Intégration continue de MaintAI (TP7).
@@ -86,12 +89,13 @@ jobs:
 
 Le premier run de la pull request (pull request n°1, `tp7` → `main`) :
 
-| Question | Réponse |
-|---|---|
-| lien du run (onglet Actions) | https://github.com/Salah-Haitam/session9/actions/runs/47081596889 |
-| durée | 1 min 21 s (job `test` : 1 min 18 s) |
-| étape en échec | `python -m pytest` (étape 9 du job `test`), code de sortie 1 |
-| étapes et job « skipped » | l'étape `actions/upload-artifact@v6` (pas d'artefact `maintai-modele`) et tout le job `image` (`needs: test`) |
+
+| Question                                    | Réponse                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| lien du run (onglet Actions)                | https://github.com/Salah-Haitam/session9/actions/runs/47081596889                                                                                                                                                                                                                                                                                                                                                                                                             |
+| durée                                      | 1 min 21 s (job`test` : 1 min 18 s)                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| étape en échec                            | `python -m pytest` (étape 9 du job `test`), code de sortie 1                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| étapes et job « skipped »                | l'étape`actions/upload-artifact@v6` (pas d'artefact `maintai-modele`) et tout le job `image` (`needs: test`)                                                                                                                                                                                                                                                                                                                                                                 |
 | tests en échec (journal de l'étape rouge) | `5 failed, 45 passed`, tous dans `tests/test_monitoring.py` (sprint 2) : `test_each_request_is_logged_with_its_status_and_duration` (StopIteration : aucune ligne de journal), `test_stats_count_requests_and_server_errors` (`assert 0 == (0 + 3)`), `test_each_prediction_is_written_to_the_log` (FileNotFoundError : `logs/predictions.jsonl` absent), `test_hotter_machines_drift_on_temperature_only` (`assert False`), `test_drift_command_exit_code` (`assert 0 == 1`) |
 
 Les étapes précédentes sont vertes : installation (41 s), `pip install -e .`, `ruff check`,
@@ -133,10 +137,11 @@ Réponse de `GET /stats` après vos essais :
 (collez ici)
 ```
 
-| Relevés envoyés | Commande | Sortie de `python -m maintai.drift` (variable, écart) | Code de sortie |
-|---|---|---|---|
-| normaux | `simulate --key ...` | | |
-| puis plus chauds | `simulate --key ... --hotter 15 --seed 2` | | |
+
+| Relevés envoyés | Commande                                  | Sortie de`python -m maintai.drift` (variable, écart) | Code de sortie |
+| ----------------- | ----------------------------------------- | ----------------------------------------------------- | -------------- |
+| normaux           | `simulate --key ...`                      |                                                       |                |
+| puis plus chauds  | `simulate --key ... --hotter 15 --seed 2` |                                                       |                |
 
 Le run de la pull request après le sprint 2 : lien, durée, résultat.
 
@@ -156,11 +161,12 @@ Sur le PC de déploiement (prénom du membre : …), sortie de `docker compose p
 (collez ici)
 ```
 
-| Essai, depuis un **autre** PC | Adresse utilisée | Réponse |
-|---|---|---|
-| `GET /health` | `http://<IP>:8000/health` | |
-| l'interface Streamlit | `http://<IP>:8501` | |
-| `simulate --url ... --hotter 15` | | |
+
+| Essai, depuis un**autre** PC     | Adresse utilisée         | Réponse |
+| -------------------------------- | ------------------------- | -------- |
+| `GET /health`                    | `http://<IP>:8000/health` |          |
+| l'interface Streamlit            | `http://<IP>:8501`        |          |
+| `simulate --url ... --hotter 15` |                           |          |
 
 Sortie de `docker compose exec api python -m maintai.drift` sur le PC de déploiement :
 
@@ -174,11 +180,12 @@ Pourquoi l'écart de `temperature_c` est-il plus grand ici qu'au sprint 2, pour 
 
 Mise à jour puis retour arrière :
 
-| Étape | Valeur de `MAINTAI_IMAGE` | Version affichée dans `/docs` | Durée |
-|---|---|---|---|
-| version 1 | | | |
-| version 2 | | | |
-| retour arrière | | | |
+
+| Étape          | Valeur de`MAINTAI_IMAGE` | Version affichée dans`/docs` | Durée |
+| --------------- | ------------------------ | ----------------------------- | ------ |
+| version 1       |                          |                               |        |
+| version 2       |                          |                               |        |
+| retour arrière |                          |                               |        |
 
 Que faut-il sur le PC de déploiement ? Qu'est-ce qui n'y est **pas** ?
 
@@ -188,15 +195,16 @@ Que faut-il sur le PC de déploiement ? Qu'est-ce qui n'y est **pas** ?
 
 Une page au plus. Complétez le tableau avec la démonstration et vos lectures.
 
-| Critère | Notre chaîne (MLflow, DVC, Docker, Actions) | Kubeflow | Azure ML |
-|---|---|---|---|
-| Où ça tourne | | | |
-| Ce qu'il faut installer ou payer | | | |
-| Suivi des expériences | | | |
-| Pipeline d'entraînement planifié | | | |
-| Mise en service du modèle | | | |
-| Surveillance | | | |
-| Quand ça vaut la complexité | | | |
+
+| Critère                           | Notre chaîne (MLflow, DVC, Docker, Actions) | Kubeflow | Azure ML |
+| ---------------------------------- | -------------------------------------------- | -------- | -------- |
+| Où ça tourne                     |                                              |          |          |
+| Ce qu'il faut installer ou payer   |                                              |          |          |
+| Suivi des expériences             |                                              |          |          |
+| Pipeline d'entraînement planifié |                                              |          |          |
+| Mise en service du modèle         |                                              |          |          |
+| Surveillance                       |                                              |          |          |
+| Quand ça vaut la complexité      |                                              |          |          |
 
 Pour MaintAI aujourd'hui, que recommandez-vous, et à partir de quand changeriez-vous d'avis ?
 
