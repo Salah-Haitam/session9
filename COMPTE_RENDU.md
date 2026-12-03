@@ -128,20 +128,34 @@ et on ne fusionne que quand le run est vert.
 Trois lignes de `docker compose logs api` :
 
 ```
-(collez ici)
+api-1  | 2026-12-03 10:55:35,337 INFO GET /health 200 2.6 ms
+api-1  | 2026-12-03 10:56:00,650 INFO POST /v1/predict 401 1.1 ms
+api-1  | 2026-12-03 10:56:00,729 INFO POST /v1/predict 422 1.5 ms
 ```
 
 Réponse de `GET /stats` après vos essais :
 
 ```
-(collez ici)
+{"requests":104,"errors":0,"mean_latency_ms":61.9,"by_status":{"200":102,"401":1,"422":1}}
 ```
 
+Essais : 100 prédictions (deux `simulate`), un `/health`, deux `/stats`, une prédiction sans clé (401)
+et `releve.json` avec `temperature_c: 500` (422). `errors` reste à 0 : 401 et 422 sont des erreurs
+du client, seules les réponses 5xx comptent comme une panne de notre côté.
 
-| Relevés envoyés | Commande                                  | Sortie de`python -m maintai.drift` (variable, écart) | Code de sortie |
-| ----------------- | ----------------------------------------- | ----------------------------------------------------- | -------------- |
-| normaux           | `simulate --key ...`                      |                                                       |                |
-| puis plus chauds  | `simulate --key ... --hotter 15 --seed 2` |                                                       |                |
+| Relevés envoyés | Commande | Sortie de `python -m maintai.drift` (variable, écart) | Code de sortie |
+|---|---|---|---|
+| normaux | `simulate --key ...` (50 relevés, 10 alertes) | 50 relevés : `temperature_c` 0.02, `vibration_mm_s` 0.06, `load_pct` 0.02, `runtime_hours` 0.12 : tous « ok », « Pas de dérive. » | 0 |
+| puis plus chauds | `simulate --key ... --hotter 15 --seed 2` (50 relevés, 19 alertes) | 100 relevés : `temperature_c` **0.76 DÉRIVE**, `vibration_mm_s` 0.03, `load_pct` 0.04, `runtime_hours` 0.13 : « Dérive sur : temperature_c » | 1 |
+
+L'écart de `temperature_c` n'est que de 0,76 et non 1,5 (15 °C pour σ ≈ 10 °C) : le journal
+`logs/predictions.jsonl` contient les 50 relevés normaux **et** les 50 chauds, donc la moyenne reçue
+n'est décalée que d'environ 7,5 °C. Le nombre d'alertes double (10 puis 19) : le modèle réagit à la
+chaleur, mais seul le niveau 3 (la dérive) dit que les entrées ne ressemblent plus à l'entraînement.
+
+Remarque : sur notre PC, `python -m maintai.train` est bloqué par Windows (MLflow, comme les tests de
+`test_tracking.py`). Le modèle servi par Docker est donc celui de la CI : l'artefact `maintai-modele`
+du run vert (`models/` et `data/sensors.csv`), téléchargé avec `gh run download`.
 
 Le run de la pull request après le sprint 2 : lien, durée, résultat.
 
