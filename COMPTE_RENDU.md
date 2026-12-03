@@ -174,8 +174,19 @@ viennent tous du blocage par Windows de `_immutabledict_cy` (SQLAlchemy, utilis�
 Le nom complet de l'image publiée (dernière ligne de l'étape « Publier l'image ») :
 
 ```
-ghcr.io/…/maintai:…
+Image publiée : ghcr.io/salah-haitam/maintai:v0.5.0
 ```
+
+Run du tag : https://github.com/Salah-Haitam/session9/actions/runs/47096468421
+(`ruff` ok, `50 passed`, image construite puis publiée, digest `sha256:abc62a58…`). Le package est
+public : l'image se télécharge sans se connecter à ghcr.io.
+
+Problème rencontré : la première tentative de ce run a échoué à l'étape « Publier l'image »
+(« Login Succeeded » puis `error from registry: denied`). Un package `maintai` existait déjà sur
+notre compte GitHub, créé auparavant depuis un autre dépôt : le `GITHUB_TOKEN` du run de `session9`
+pouvait se connecter mais pas écrire dans ce package. Correction : dans les « Package settings »
+de `maintai`, « Manage Actions access » → ajout du dépôt `session9` avec le rôle **Write**, puis
+« Re-run failed jobs » (tentative 2 : verte, sans refaire de tag).
 
 Sur le PC de déploiement (prénom du membre : …), sortie de `docker compose ps` :
 
