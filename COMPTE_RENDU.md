@@ -257,45 +257,92 @@ dans Git ni dans l'image, seulement dans le `.env` local.
 
 Une page au plus. Complétez le tableau avec la démonstration et vos lectures.
 
-
-| Critère                           | Notre chaîne (MLflow, DVC, Docker, Actions) | Kubeflow | Azure ML |
-| ---------------------------------- | -------------------------------------------- | -------- | -------- |
-| Où ça tourne                     |                                              |          |          |
-| Ce qu'il faut installer ou payer   |                                              |          |          |
-| Suivi des expériences             |                                              |          |          |
-| Pipeline d'entraînement planifié |                                              |          |          |
-| Mise en service du modèle         |                                              |          |          |
-| Surveillance                       |                                              |          |          |
-| Quand ça vaut la complexité      |                                              |          |          |
+| Critère | Notre chaîne (MLflow, DVC, Docker, Actions) | Kubeflow | Azure ML |
+|---|---|---|---|
+| Où ça tourne | nos PC (entraînement, MLflow, DVC), les machines Linux prêtées par GitHub (CI), un PC avec Docker (service) | sur un cluster Kubernetes (chez nous ou chez un fournisseur cloud) | dans le cloud Microsoft Azure (espace de travail, clusters de calcul gérés) |
+| Ce qu'il faut installer ou payer | Python, Docker Desktop, un compte GitHub ; gratuit (minutes Actions et ghcr.io gratuits pour un dépôt public) | un cluster Kubernetes à installer et administrer, puis Kubeflow ; logiciel gratuit, mais les machines et le temps d'administration coûtent | rien à installer à part le SDK/CLI ; abonnement Azure, payé à la minute de calcul et au stockage |
+| Suivi des expériences | MLflow (`mlflow ui`, `mlflow.db`) : paramètres, métriques, modèle, `data_md5` ; DVC pour la version des données | Kubeflow Pipelines garde les runs et leurs artefacts ; souvent couplé à MLflow ; Katib pour la recherche d'hyperparamètres | intégré : jobs, métriques, modèles enregistrés (compatible MLflow), datasets versionnés |
+| Pipeline d'entraînement planifié | pas de planification : on lance `python -m maintai.train` à la main ; la CI réentraîne à chaque push (pour tester), pas sur un calendrier | pipelines Python (`@dsl.component`, `@dsl.pipeline`), runs récurrents planifiés, chaque étape dans un conteneur | pipelines et jobs (`az ml job create -f job.yml`), planifications intégrées, sur un `compute` géré |
+| Mise en service du modèle | une image Docker publiée par la CI (tag `v*`), `docker compose up -d` sur une machine ; version dans le `.env`, retour arrière en 3,5 s | KServe : modèle servi sur le cluster, montée en charge automatique, déploiements progressifs | endpoints en ligne gérés : un modèle enregistré devient une API, plusieurs versions, répartition du trafic |
+| Surveillance | à la main : `/health`, `docker compose logs`, `/stats`, `python -m maintai.drift` sur le journal | les outils de Kubernetes (Prometheus, Grafana) et de KServe, à configurer | Azure Monitor, journaux, et surveillance de modèle intégrée (dérive des données, alertes) |
+| Quand ça vaut la complexité | un modèle, une petite équipe, une ou quelques machines : notre cas | beaucoup de modèles, réentraînement planifié, gros volumes, GPU, plusieurs équipes, et quelqu'un pour faire tourner le cluster | l'entreprise est déjà sur Azure, personne pour gérer des serveurs, besoin de montée en charge et de surveillance clés en main, budget pour payer le calcul |
 
 Pour MaintAI aujourd'hui, que recommandez-vous, et à partir de quand changeriez-vous d'avis ?
 
-…
+Nous recommandons de **garder notre chaîne** (MLflow, DVC, Docker, GitHub Actions). MaintAI n'a
+qu'un modèle léger (une régression logistique entraînée en quelques secondes), une petite équipe
+et une seule machine de service : la chaîne actuelle couvre déjà les tests automatiques, une image
+testée et versionnée, le déploiement sans code et le retour arrière en quelques secondes, pour un
+coût nul. Kubeflow ou Azure ML ajouteraient un cluster ou un abonnement à payer et à maîtriser.
+
+Nous changerions d'avis quand : il faudra **réentraîner régulièrement** (chaque semaine, sur de
+nouveaux relevés) et pas seulement à la main ; il y aura **plusieurs modèles** (par type de
+machine, par usine) ou de gros volumes de données ; le service devra **tenir la charge** sur
+plusieurs machines ou ne jamais s'arrêter ; ou la surveillance manuelle de la dérive ne suffira plus.
+Si l'entreprise utilise déjà Azure, Azure ML serait le choix le plus simple ; si elle a déjà un
+cluster Kubernetes et une équipe pour l'administrer, Kubeflow.
 
 ## 6. Décision : l'ADR 006
 
 Dans `docs/adr/006-deploiement.md` : comment l'image et le modèle arrivent sur le PC de déploiement, et comment revenir en arrière. Résumez en deux phrases :
 
-…
+Un tag `v*` sur `main` fait publier par la CI, seulement si les tests sont verts, l'image
+`ghcr.io/salah-haitam/maintai:<tag>`, que le PC de déploiement télécharge avec `docker compose up -d`
+(version choisie dans `MAINTAI_IMAGE` du `.env`), le modèle et les données arrivant à part, depuis
+l'artefact `maintai-modele` du même run, montés en lecture seule. Pour revenir en arrière, on remet
+le tag précédent dans `.env` et on relance `docker compose up -d` (3,5 s mesurées, l'ancienne image
+étant encore en cache).
 
 ## 7. Questions de compréhension
 
 1. Intégration continue : que vérifie-t-elle, et que ne vérifie-t-elle pas ?
-   …
+   Elle vérifie, sur une machine neuve et à chaque push ou pull request, que le projet s'installe
+   à partir de `requirements.txt`, que le style est correct (`ruff check`), que les données se
+   génèrent et que le modèle s'entraîne, que les 50 tests passent (dont « le modèle bat la
+   baseline »), et que l'image Docker se construit. Elle ne vérifie pas ce que les tests ne
+   couvrent pas : que le modèle soit bon sur de **vraies** données, que les relevés en production
+   ressemblent encore à l'entraînement (dérive), que le déploiement marche (réseau, pare-feu,
+   `.env`, modèle bien placé), ni les performances sous charge. Elle ne vérifie pas non plus que
+   les tests eux-mêmes sont suffisants : un run vert prouve seulement que les tests écrits passent.
 2. Pourquoi l'image n'est-elle publiée que pour un tag `v*`, et pas à chaque push ?
-   …
+   Parce qu'une image publiée est une **version** destinée à être déployée : elle doit être
+   choisie, nommée et stable. Un tag `v0.5.0` désigne un commit précis de `main` ; l'image porte
+   le même nom, on sait exactement ce qui tourne et on peut y revenir. Publier à chaque push
+   remplirait le registre d'images intermédiaires (branches, essais) sans nom clair, et risquerait
+   de déployer du code qui n'est pas prêt. À chaque push, la CI construit quand même l'image pour
+   vérifier qu'elle se construit, mais ne la publie pas.
 3. Le mot de passe de ghcr.io n'apparaît nulle part dans `ci.yml`. D'où vient-il ?
-   …
+   De GitHub lui-même : à chaque run, GitHub crée un jeton temporaire, `secrets.GITHUB_TOKEN`,
+   valable seulement pendant le run et pour ce dépôt. Ses droits sont ceux déclarés dans
+   `permissions:` (`contents: read`, `packages: write`) ; il est passé à `docker login` par
+   `--password-stdin` et masqué dans les journaux. Nous l'avons vu : quand le dépôt n'avait pas
+   l'accès en écriture au package `maintai`, la connexion réussissait mais le push était refusé.
 4. `/health` répond `ok` mais les prédictions sont fausses. Lequel des trois niveaux de surveillance peut le voir ?
-   …
+   Seulement le **niveau 3**, le modèle : le journal des prédictions (`logs/predictions.jsonl`)
+   et `python -m maintai.drift`, qui compare les entrées reçues aux données d'entraînement. Le
+   niveau 1 (`/health`) dit seulement que le service répond et que le modèle est chargé ; le
+   niveau 2 (journal des requêtes, `/stats`) voit des réponses 200 rapides, car une prédiction
+   fausse reste une réponse réussie. La dérive ne prouve pas que les prédictions sont fausses, mais
+   elle signale que le modèle reçoit des données différentes de celles qu'il a apprises ; pour
+   mesurer vraiment l'erreur, il faudrait comparer les prédictions aux pannes réellement observées.
 
 ## 8. Le rendu Git
 
-- Lien de la pull request : …
-- La CI est verte sur la pull request : oui / non
-- Le tag `tp7` existe sur GitHub : oui / non
-- `git status` avant le commit : `.env`, `models/`, `logs/` ou `data/*.csv` apparaissaient-ils ? oui / non
+- Lien de la pull request : https://github.com/Salah-Haitam/session9/pulls (pull request `tp7` → `main` du rendu, à ouvrir)
+- La CI est verte sur la pull request : oui (runs des pull requests n°1 et n°2 verts, 50 passed)
+- Le tag `tp7` existe sur GitHub : non (à poser après la fusion de la pull request du rendu)
+- `git status` avant le commit : `.env`, `models/`, `logs/` ou `data/*.csv` apparaissaient-ils ? non
+  (ils sont dans `.gitignore` : `git status --ignored` les montre seulement comme ignorés)
 
 ## 9. Ce qui reste flou
 
-…
+- Sur notre PC Windows, une politique de contrôle des applications bloque `pip.exe` et certains
+  fichiers compilés (`_immutabledict_cy` de SQLAlchemy, utilisé par MLflow) : il a fallu passer par
+  `python -m pip` et prendre le modèle de la CI. Nous ne savons pas bien comment travailler
+  normalement sur une machine aussi verrouillée, à part tout faire passer par la CI ou par Docker.
+- Comment réentraîner le modèle en production quand la dérive est détectée : la commande `drift`
+  le signale, mais rien n'est automatisé (qui décide, avec quelles nouvelles données étiquetées).
+- La mesure de dérive dépend de la fenêtre de relevés (0,76 ou 1,48 pour les mêmes relevés
+  chauds) : quelle fenêtre choisir en vrai (dernier jour, dernière semaine), et faut-il vider le
+  journal ?
+- Comment garder ensemble l'image et le modèle quand l'artefact de la CI expire.
